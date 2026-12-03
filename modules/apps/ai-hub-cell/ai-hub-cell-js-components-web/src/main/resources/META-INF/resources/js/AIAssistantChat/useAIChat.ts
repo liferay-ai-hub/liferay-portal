@@ -19,6 +19,7 @@ import {
 	AIAssistantActionOutcome,
 	ChatContext,
 	createEventSource,
+	postChat,
 	postChatByExternalReferenceCodeMessage,
 } from './api';
 import {ContentType} from './components/ContentTypeSelectorMessageBalloon';
@@ -28,6 +29,10 @@ import {getSpaces} from './services/getSpaces';
 import {ChatMessageSentData, Message} from './types';
 import buildAssistantMessage from './utils/buildAssistantMessage';
 import buildContentTypeMessage from './utils/buildContentTypeMessage';
+import {
+	isChatStorageEnabled,
+	storeChatExternalReferenceCode,
+} from './utils/chatStorage';
 import {getFragmentCode} from './utils/resolveMessage';
 
 export interface AIChatReportContext {
@@ -99,6 +104,14 @@ export default function useAIChat({
 	const [reportContext, setReportContext] =
 		useState<AIChatReportContext | null>(null);
 
+	// Each panel keeps the chat it shows, so a chat started in another tab
+	// never receives this panel's messages
+
+	const chatRef = useRef<{
+		chatExternalReferenceCode: string;
+		chatbotExternalReferenceCode?: string;
+	} | null>(null);
+	const chatsRefusedRef = useRef<boolean>(false);
 	const firstRenderRef = useRef<boolean>(true);
 	const enableFreeFormCategorizationRef = useRef<boolean>(
 		enableFreeFormCategorization
@@ -152,6 +165,7 @@ export default function useAIChat({
 		setIsGenerating(false);
 		setProgressMessage(null);
 		chatMessageSentRef.current = false;
+		chatRef.current = null;
 		contextRef.current = undefined;
 		initialMessageSentRef.current = false;
 		eventSourceReference.current = null;
@@ -284,6 +298,52 @@ export default function useAIChat({
 		};
 	}, []);
 
+	const getChatExternalReferenceCode = useCallback(async () => {
+		if (!isChatStorageEnabled() || chatsRefusedRef.current) {
+			return null;
+		}
+
+		const chatbotExternalReferenceCode =
+			chatbotExternalReferenceCodeRef.current;
+
+		if (
+			chatRef.current &&
+			chatRef.current.chatbotExternalReferenceCode ===
+				chatbotExternalReferenceCode
+		) {
+			return chatRef.current.chatExternalReferenceCode;
+		}
+
+		try {
+			const chatExternalReferenceCode = await postChat({
+				chatbotExternalReferenceCode,
+			});
+
+			if (
+				storeChatExternalReferenceCode(
+					chatbotExternalReferenceCode,
+					chatExternalReferenceCode
+				)
+			) {
+				chatRef.current = {
+					chatExternalReferenceCode,
+					chatbotExternalReferenceCode,
+				};
+
+				return chatExternalReferenceCode;
+			}
+		}
+		catch {}
+
+		// AI Hub refused the chat (chats are not enabled there, it cannot
+		// identify the user, or it is older), so messages are sent as before
+		// until the next page load
+
+		chatsRefusedRef.current = true;
+
+		return null;
+	}, []);
+
 	const reportSendFailure = useCallback((message?: string) => {
 		const text =
 			message ?? Liferay.Language.get('an-unexpected-error-occurred');
@@ -330,21 +390,25 @@ export default function useAIChat({
 			chatMessageSentRef.current = true;
 
 			const postToChat = () =>
-				postChatByExternalReferenceCodeMessage({
-					chatContext: {
-						siteId: Liferay.ThemeDisplay.getScopeGroupId?.(),
-						...contextRef.current,
-						...getContextRef.current?.(),
-						...runtimeContextRef.current,
-					},
-					chatbotExternalReferenceCode:
-						chatbotExternalReferenceCodeRef.current,
-					eventSourceReference:
-						eventSourceReference.current as string,
-					instructionDefinitionScope:
-						instructionDefinitionScopeRef.current,
-					message: text,
-				})
+				getChatExternalReferenceCode()
+					.then((chatExternalReferenceCode) =>
+						postChatByExternalReferenceCodeMessage({
+							chatContext: {
+								siteId: Liferay.ThemeDisplay.getScopeGroupId?.(),
+								...contextRef.current,
+								...getContextRef.current?.(),
+								...runtimeContextRef.current,
+							},
+							chatExternalReferenceCode,
+							chatbotExternalReferenceCode:
+								chatbotExternalReferenceCodeRef.current,
+							eventSourceReference:
+								eventSourceReference.current as string,
+							instructionDefinitionScope:
+								instructionDefinitionScopeRef.current,
+							message: text,
+						})
+					)
 					.then(() => true)
 					.catch((error) => {
 						if (error instanceof RequestTooLargeError) {
@@ -380,7 +444,7 @@ export default function useAIChat({
 				})
 				.catch(() => postToChat());
 		},
-		[reportSendFailure]
+		[getChatExternalReferenceCode, reportSendFailure]
 	);
 
 	useEffect(() => {
