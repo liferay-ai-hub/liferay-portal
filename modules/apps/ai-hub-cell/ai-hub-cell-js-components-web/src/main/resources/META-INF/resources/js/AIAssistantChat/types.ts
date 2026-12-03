@@ -31,9 +31,17 @@ export interface Message {
 	contentTypes?: ContentType[];
 	error?: boolean;
 	images?: string[];
+	restored?: boolean;
 	sender: string;
 	spaces?: Space[];
 	text: string;
+}
+
+export interface StoredChatMessage {
+	dateCreated?: string;
+	id?: number;
+	text?: string;
+	type?: 'ai' | 'system' | 'user';
 }
 
 export interface ChatMessageSentData {
