@@ -7,6 +7,8 @@ import {COOKIE_TYPES, checkConsent, localStorage} from 'frontend-js-web';
 
 const DEFAULT_CHATBOT_EXTERNAL_REFERENCE_CODE = 'L_AI_HUB_DEFAULT';
 
+const RESTORE_TIMEOUT = 300000;
+
 function getStorageKey(chatbotExternalReferenceCode?: string): string {
 	return [
 		'aihub.chat',
@@ -23,18 +25,37 @@ export function getStoredChatExternalReferenceCode(
 		return null;
 	}
 
-	return (
-		localStorage.getItem(
-			getStorageKey(chatbotExternalReferenceCode),
-			localStorage.TYPES.FUNCTIONAL
-		) ?? null
-	);
+	const storageKey = getStorageKey(chatbotExternalReferenceCode);
+
+	try {
+		const {chatExternalReferenceCode, lastMessageSentAt} = JSON.parse(
+			localStorage.getItem(
+				storageKey,
+				localStorage.TYPES.FUNCTIONAL
+			) as string
+		);
+
+		const elapsedTime = Date.now() - lastMessageSentAt;
+
+		if (
+			chatExternalReferenceCode &&
+			elapsedTime >= 0 &&
+			elapsedTime < RESTORE_TIMEOUT
+		) {
+			return chatExternalReferenceCode;
+		}
+	}
+	catch {}
+
+	localStorage.removeItem(storageKey);
+
+	return null;
 }
 
 export function isChatStorageEnabled(): boolean {
 
-	// Only the chat's external reference code is kept, and only with consent
-	// to functional cookies
+	// Only the chat's external reference code and the time its last message
+	// was sent are kept, and only with consent to functional cookies
 
 	return (
 		Boolean(Liferay.FeatureFlags['LPD-114111']) &&
@@ -58,7 +79,10 @@ export function storeChatExternalReferenceCode(
 ): boolean {
 	return localStorage.setItem(
 		getStorageKey(chatbotExternalReferenceCode),
-		chatExternalReferenceCode,
+		JSON.stringify({
+			chatExternalReferenceCode,
+			lastMessageSentAt: Date.now(),
+		}),
 		localStorage.TYPES.FUNCTIONAL
 	);
 }
