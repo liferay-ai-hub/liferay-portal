@@ -43,6 +43,7 @@ export interface Message {
 }
 
 export interface StoredChatMessage {
+	agentDefinitionExternalReferenceCodes?: string[];
 	dateCreated?: string;
 	id?: number;
 	text?: string;
