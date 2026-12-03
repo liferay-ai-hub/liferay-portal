@@ -388,6 +388,10 @@ describe('useAIChat with saved chats', () => {
 		window.localStorage.clear();
 	});
 
+	function getStoredChat() {
+		return JSON.parse(window.localStorage.getItem(STORAGE_KEY) as string);
+	}
+
 	async function renderSubscribed(initialProps = {sessionKey: 0}) {
 		const listeners: Record<string, (event: {data: string}) => void> = {};
 
@@ -415,6 +419,16 @@ describe('useAIChat with saved chats', () => {
 		return hook;
 	}
 
+	function storeChat(chatExternalReferenceCode: string) {
+		window.localStorage.setItem(
+			STORAGE_KEY,
+			JSON.stringify({
+				chatExternalReferenceCode,
+				lastMessageSentAt: Date.now(),
+			})
+		);
+	}
+
 	it('creates the chat on the first message, keeps its id and sends every message to it', async () => {
 		const {result} = await renderSubscribed();
 
@@ -427,7 +441,9 @@ describe('useAIChat with saved chats', () => {
 		});
 
 		expect(mockCreateChat).toHaveBeenCalledTimes(1);
-		expect(window.localStorage.getItem(STORAGE_KEY)).toBe('chat-1');
+		expect(getStoredChat()).toEqual(
+			expect.objectContaining({chatExternalReferenceCode: 'chat-1'})
+		);
 		expect(mockSendMessage).toHaveBeenCalledTimes(2);
 		expect(mockSendMessage).toHaveBeenLastCalledWith(
 			expect.objectContaining({
@@ -477,7 +493,7 @@ describe('useAIChat with saved chats', () => {
 	it('works as before when the feature flag is disabled', async () => {
 		Liferay.FeatureFlags['LPD-114111'] = false;
 
-		window.localStorage.setItem(STORAGE_KEY, 'chat-1');
+		storeChat('chat-1');
 
 		const {result} = await renderSubscribed();
 
@@ -493,7 +509,7 @@ describe('useAIChat with saved chats', () => {
 	});
 
 	it('restores the stored chat when the panel opens', async () => {
-		window.localStorage.setItem(STORAGE_KEY, 'chat-1');
+		storeChat('chat-1');
 
 		mockGetMessagesPage.mockResolvedValue([
 			{text: 'answer', type: 'ai'},
@@ -526,7 +542,7 @@ describe('useAIChat with saved chats', () => {
 	});
 
 	it('starts empty without an error when the stored chat is not found', async () => {
-		window.localStorage.setItem(STORAGE_KEY, 'chat-1');
+		storeChat('chat-1');
 
 		mockGetMessagesPage.mockResolvedValue(null);
 
@@ -541,7 +557,7 @@ describe('useAIChat with saved chats', () => {
 			.spyOn(console, 'warn')
 			.mockImplementation(() => {});
 
-		window.localStorage.setItem(STORAGE_KEY, 'chat-1');
+		storeChat('chat-1');
 
 		mockGetMessagesPage.mockRejectedValue(new Error('500'));
 
@@ -556,13 +572,15 @@ describe('useAIChat with saved chats', () => {
 				text: 'an-unexpected-error-occurred',
 			},
 		]);
-		expect(window.localStorage.getItem(STORAGE_KEY)).toBe('chat-1');
+		expect(getStoredChat()).toEqual(
+			expect.objectContaining({chatExternalReferenceCode: 'chat-1'})
+		);
 
 		consoleWarn.mockRestore();
 	});
 
 	it('starts an empty chat and drops the stored one on a new session', async () => {
-		window.localStorage.setItem(STORAGE_KEY, 'chat-1');
+		storeChat('chat-1');
 
 		mockGetMessagesPage.mockResolvedValue([
 			{text: 'question', type: 'user'},
@@ -582,11 +600,11 @@ describe('useAIChat with saved chats', () => {
 	});
 
 	it('keeps sending to its own chat after another tab stores a new one', async () => {
-		window.localStorage.setItem(STORAGE_KEY, 'chat-1');
+		storeChat('chat-1');
 
 		const {result} = await renderSubscribed();
 
-		window.localStorage.setItem(STORAGE_KEY, 'chat-2');
+		storeChat('chat-2');
 
 		await act(async () => {
 			await result.current.sendMessage('next');
@@ -598,7 +616,7 @@ describe('useAIChat with saved chats', () => {
 	});
 
 	it('sends a message started during the restore to the restored chat, after its messages', async () => {
-		window.localStorage.setItem(STORAGE_KEY, 'chat-1');
+		storeChat('chat-1');
 
 		let resolveRestore: (value: never) => void = () => {};
 
@@ -639,7 +657,7 @@ describe('useAIChat with saved chats', () => {
 	});
 
 	it('drops a restore that ends after a new chat started', async () => {
-		window.localStorage.setItem(STORAGE_KEY, 'chat-1');
+		storeChat('chat-1');
 
 		let resolveRestore: (value: never) => void = () => {};
 

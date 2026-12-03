@@ -7,15 +7,36 @@ import {localStorage} from 'frontend-js-web';
 
 const DEFAULT_CHATBOT_EXTERNAL_REFERENCE_CODE = 'L_AI_HUB_DEFAULT';
 
+const RESTORE_TIMEOUT = 300000;
+
 export function getStoredChatExternalReferenceCode(
 	chatbotExternalReferenceCode?: string
 ): string | null {
-	return (
-		localStorage.getItem(
-			getStorageKey(chatbotExternalReferenceCode),
-			localStorage.TYPES.FUNCTIONAL
-		) ?? null
-	);
+	const storageKey = getStorageKey(chatbotExternalReferenceCode);
+
+	try {
+		const {chatExternalReferenceCode, lastMessageSentAt} = JSON.parse(
+			localStorage.getItem(
+				storageKey,
+				localStorage.TYPES.FUNCTIONAL
+			) as string
+		);
+
+		const elapsedTime = Date.now() - lastMessageSentAt;
+
+		if (
+			chatExternalReferenceCode &&
+			elapsedTime >= 0 &&
+			elapsedTime < RESTORE_TIMEOUT
+		) {
+			return chatExternalReferenceCode;
+		}
+	}
+	catch {}
+
+	localStorage.removeItem(storageKey);
+
+	return null;
 }
 
 export function removeStoredChatExternalReferenceCode(
@@ -30,7 +51,10 @@ export function storeChatExternalReferenceCode(
 ): boolean {
 	return localStorage.setItem(
 		getStorageKey(chatbotExternalReferenceCode),
-		chatExternalReferenceCode,
+		JSON.stringify({
+			chatExternalReferenceCode,
+			lastMessageSentAt: Date.now(),
+		}),
 		localStorage.TYPES.FUNCTIONAL
 	);
 }
