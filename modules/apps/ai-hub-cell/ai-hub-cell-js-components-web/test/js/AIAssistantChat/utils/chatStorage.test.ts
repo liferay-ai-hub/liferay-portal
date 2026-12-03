@@ -11,6 +11,7 @@ import {
 } from '../../../../src/main/resources/META-INF/resources/js/AIAssistantChat/utils/chatStorage';
 
 const DEFAULT_STORAGE_KEY = 'aihub.chat.1.2.L_AI_HUB_DEFAULT';
+const NOW = Date.now();
 
 describe('chatStorage', () => {
 	const {getCompanyId, getUserId} = Liferay.ThemeDisplay;
@@ -27,6 +28,8 @@ describe('chatStorage', () => {
 		Liferay.ThemeDisplay.getUserId = getUserId;
 
 		document.cookie = 'CONSENT_TYPE_FUNCTIONAL=; max-age=0; path=/';
+
+		jest.useRealTimers();
 
 		window.localStorage.clear();
 	});
@@ -62,6 +65,39 @@ describe('chatStorage', () => {
 
 		expect(getStoredChatExternalReferenceCode()).toBeNull();
 		expect(getStoredChatExternalReferenceCode('chatbot-1')).toBe('chat-2');
+	});
+
+	it('restores the chat until 5 minutes after its last message was sent', () => {
+		jest.useFakeTimers('modern');
+		jest.setSystemTime(NOW);
+
+		storeChatExternalReferenceCode(undefined, 'chat-1');
+
+		jest.setSystemTime(NOW + 299000);
+
+		expect(getStoredChatExternalReferenceCode()).toBe('chat-1');
+
+		jest.setSystemTime(NOW + 300000);
+
+		expect(getStoredChatExternalReferenceCode()).toBeNull();
+		expect(window.localStorage.getItem(DEFAULT_STORAGE_KEY)).toBeNull();
+	});
+
+	it('drops a value that is not valid JSON, has no time or has a time in the future', () => {
+		for (const value of [
+			'chat-1',
+			'null',
+			JSON.stringify({chatExternalReferenceCode: 'chat-1'}),
+			JSON.stringify({
+				chatExternalReferenceCode: 'chat-1',
+				lastMessageSentAt: NOW + 60000,
+			}),
+		]) {
+			window.localStorage.setItem(DEFAULT_STORAGE_KEY, value);
+
+			expect(getStoredChatExternalReferenceCode()).toBeNull();
+			expect(window.localStorage.getItem(DEFAULT_STORAGE_KEY)).toBeNull();
+		}
 	});
 
 	it('keeps another user apart on the same browser', () => {

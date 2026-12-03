@@ -309,6 +309,7 @@ describe('useAIChat', () => {
 });
 
 describe('useAIChat with saved chats', () => {
+	const NOW = Date.now();
 	const STORAGE_KEY = 'aihub.chat.1.2.L_AI_HUB_DEFAULT';
 
 	const {getCompanyId, getUserId} = Liferay.ThemeDisplay;
@@ -490,6 +491,89 @@ describe('useAIChat with saved chats', () => {
 				text: 'answer',
 			}),
 		]);
+
+		await act(async () => {
+			await result.current.sendMessage('next');
+		});
+
+		expect(mockCreateChat).not.toHaveBeenCalled();
+		expect(mockSendMessage).toHaveBeenCalledWith(
+			expect.objectContaining({chatExternalReferenceCode: 'chat-1'})
+		);
+	});
+
+	it('restores the stored chat until 5 minutes after its last message was sent', async () => {
+		jest.useFakeTimers('modern');
+		jest.setSystemTime(NOW);
+
+		storeChat('chat-1');
+
+		jest.setSystemTime(NOW + 299000);
+
+		const {unmount} = await renderSubscribed();
+
+		expect(mockGetMessagesPage).toHaveBeenCalledTimes(1);
+
+		unmount();
+
+		jest.setSystemTime(NOW + 300000);
+
+		const {result} = await renderSubscribed();
+
+		expect(mockGetMessagesPage).toHaveBeenCalledTimes(1);
+		expect(result.current.messages).toEqual([]);
+		expect(result.current.isRestoring).toBe(false);
+		expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+		await act(async () => {
+			await result.current.sendMessage('first');
+		});
+
+		expect(mockCreateChat).toHaveBeenCalledTimes(1);
+	});
+
+	it('extends the 5 minutes when a message is sent, not when the panel loads', async () => {
+		jest.useFakeTimers('modern');
+		jest.setSystemTime(NOW);
+
+		storeChat('chat-1');
+
+		jest.setSystemTime(NOW + 180000);
+
+		const firstPanel = await renderSubscribed();
+
+		expect(getStoredChat().lastMessageSentAt).toBe(NOW);
+
+		await act(async () => {
+			await firstPanel.result.current.sendMessage('next');
+		});
+
+		expect(getStoredChat()).toEqual({
+			chatExternalReferenceCode: 'chat-1',
+			lastMessageSentAt: NOW + 180000,
+		});
+
+		firstPanel.unmount();
+
+		jest.setSystemTime(NOW + 420000);
+
+		await renderSubscribed();
+
+		expect(mockGetMessagesPage).toHaveBeenCalledTimes(2);
+		expect(mockGetMessagesPage).toHaveBeenLastCalledWith(
+			expect.objectContaining({chatExternalReferenceCode: 'chat-1'})
+		);
+	});
+
+	it('keeps a chat open in the panel past the 5 minutes', async () => {
+		jest.useFakeTimers('modern');
+		jest.setSystemTime(NOW);
+
+		storeChat('chat-1');
+
+		const {result} = await renderSubscribed();
+
+		jest.setSystemTime(NOW + 600000);
 
 		await act(async () => {
 			await result.current.sendMessage('next');
