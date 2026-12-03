@@ -31,16 +31,30 @@ describe('chatStorage', () => {
 		window.localStorage.clear();
 	});
 
-	it('keeps only the chat external reference code, per company, user and chatbot', () => {
+	it('keeps only the chat external reference code and the time of its last message, per company, user and chatbot', () => {
 		expect(storeChatExternalReferenceCode(undefined, 'chat-1')).toBe(true);
 		expect(storeChatExternalReferenceCode('chatbot-1', 'chat-2')).toBe(
 			true
 		);
 
-		expect(window.localStorage.getItem(DEFAULT_STORAGE_KEY)).toBe('chat-1');
-		expect(window.localStorage.getItem('aihub.chat.1.2.chatbot-1')).toBe(
-			'chat-2'
-		);
+		expect(
+			JSON.parse(
+				window.localStorage.getItem(DEFAULT_STORAGE_KEY) as string
+			)
+		).toEqual({
+			chatExternalReferenceCode: 'chat-1',
+			lastMessageSentAt: expect.any(Number),
+		});
+		expect(
+			JSON.parse(
+				window.localStorage.getItem(
+					'aihub.chat.1.2.chatbot-1'
+				) as string
+			)
+		).toEqual({
+			chatExternalReferenceCode: 'chat-2',
+			lastMessageSentAt: expect.any(Number),
+		});
 		expect(getStoredChatExternalReferenceCode()).toBe('chat-1');
 		expect(getStoredChatExternalReferenceCode('chatbot-1')).toBe('chat-2');
 

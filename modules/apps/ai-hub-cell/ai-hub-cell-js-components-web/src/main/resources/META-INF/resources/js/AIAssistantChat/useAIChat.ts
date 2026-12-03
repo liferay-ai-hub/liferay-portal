@@ -407,6 +407,11 @@ export default function useAIChat({
 			chatRef.current.chatbotExternalReferenceCode ===
 				chatbotExternalReferenceCode
 		) {
+			storeChatExternalReferenceCode(
+				chatbotExternalReferenceCode,
+				chatRef.current.chatExternalReferenceCode
+			);
+
 			return chatRef.current.chatExternalReferenceCode;
 		}
 
