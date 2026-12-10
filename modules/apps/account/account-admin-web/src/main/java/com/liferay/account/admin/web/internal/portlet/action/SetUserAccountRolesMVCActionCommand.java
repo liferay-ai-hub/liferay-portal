@@ -7,8 +7,12 @@ package com.liferay.account.admin.web.internal.portlet.action;
 
 import com.liferay.account.constants.AccountPortletKeys;
 import com.liferay.account.service.AccountRoleService;
+import com.liferay.portal.kernel.exception.RoleAssignmentException;
+import com.liferay.portal.kernel.log.Log;
+import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.portlet.bridges.mvc.BaseMVCActionCommand;
 import com.liferay.portal.kernel.portlet.bridges.mvc.MVCActionCommand;
+import com.liferay.portal.kernel.servlet.SessionErrors;
 import com.liferay.portal.kernel.util.ParamUtil;
 
 import jakarta.portlet.ActionRequest;
@@ -35,15 +39,39 @@ public class SetUserAccountRolesMVCActionCommand extends BaseMVCActionCommand {
 			ActionRequest actionRequest, ActionResponse actionResponse)
 		throws Exception {
 
-		long accountEntryId = ParamUtil.getLong(
-			actionRequest, "accountEntryId");
-		long[] accountRoleIds = ParamUtil.getLongValues(
-			actionRequest, "accountRoleIds");
-		long accountUserId = ParamUtil.getLong(actionRequest, "accountUserId");
+		try {
+			long accountEntryId = ParamUtil.getLong(
+				actionRequest, "accountEntryId");
+			long[] accountRoleIds = ParamUtil.getLongValues(
+				actionRequest, "accountRoleIds");
+			long accountUserId = ParamUtil.getLong(
+				actionRequest, "accountUserId");
 
-		_accountRoleService.setUserAccountRoles(
-			accountEntryId, accountRoleIds, accountUserId);
+			_accountRoleService.setUserAccountRoles(
+				accountEntryId, accountRoleIds, accountUserId);
+		}
+		catch (Exception exception) {
+			if (exception.getCause() instanceof RoleAssignmentException) {
+				if (_log.isDebugEnabled()) {
+					_log.debug(exception);
+				}
+
+				SessionErrors.add(
+					actionRequest, RoleAssignmentException.class,
+					exception.getCause());
+
+				hideDefaultErrorMessage(actionRequest);
+
+				sendRedirect(actionRequest, actionResponse);
+			}
+			else {
+				throw exception;
+			}
+		}
 	}
+
+	private static final Log _log = LogFactoryUtil.getLog(
+		SetUserAccountRolesMVCActionCommand.class);
 
 	@Reference
 	private AccountRoleService _accountRoleService;
