@@ -30,6 +30,10 @@ import com.liferay.headless.admin.user.client.resource.v1_0.UserAccountResource;
 import com.liferay.petra.function.UnsafeRunnable;
 import com.liferay.petra.function.UnsafeTriConsumer;
 import com.liferay.petra.function.transform.TransformUtil;
+import com.liferay.portal.kernel.exception.ModelListenerException;
+import com.liferay.portal.kernel.exception.RoleAssignmentException;
+import com.liferay.portal.kernel.model.BaseModelListener;
+import com.liferay.portal.kernel.model.ModelListener;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
@@ -65,6 +69,11 @@ import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import org.osgi.framework.Bundle;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.FrameworkUtil;
+import org.osgi.framework.ServiceRegistration;
 
 /**
  * @author Drew Brokke
@@ -490,6 +499,7 @@ public class AccountRoleResourceTest extends BaseAccountRoleResourceTestCase {
 
 		_testPostAccountAccountRoleUserAccountAssociation();
 		_testPostAccountAccountRoleUserAccountAssociationWithPermission();
+		_testPostAccountAccountRoleUserAccountAssociationWithRoleAssignmentException();
 	}
 
 	@Override
@@ -1577,6 +1587,55 @@ public class AccountRoleResourceTest extends BaseAccountRoleResourceTestCase {
 				postAccountAccountRoleUserAccountAssociationHttpResponse(
 					_account.getId(), accountRole.getId(),
 					userAccount.getId()));
+	}
+
+	private void _testPostAccountAccountRoleUserAccountAssociationWithRoleAssignmentException()
+		throws Exception {
+
+		Bundle bundle = FrameworkUtil.getBundle(AccountRoleResourceTest.class);
+
+		BundleContext bundleContext = bundle.getBundleContext();
+
+		ServiceRegistration<?> serviceRegistration =
+			bundleContext.registerService(
+				ModelListener.class,
+				new BaseModelListener<UserGroupRole>() {
+
+					@Override
+					public void onBeforeCreate(UserGroupRole userGroupRole)
+						throws ModelListenerException {
+
+						throw new ModelListenerException(
+							new RoleAssignmentException(
+								RandomTestUtil.randomString()));
+					}
+
+				},
+				null);
+
+		AccountRole accountRole = _addAccountAccountRole(_account);
+		UserAccount userAccount = _addAccountUserAccount(_account);
+
+		try {
+			accountRoleResource.postAccountAccountRoleUserAccountAssociation(
+				_account.getId(), accountRole.getId(), userAccount.getId());
+
+			Assert.fail();
+		}
+		catch (Problem.ProblemException problemException) {
+			Problem problem = problemException.getProblem();
+
+			Assert.assertEquals("BAD_REQUEST", problem.getStatus());
+			Assert.assertEquals(
+				"You cannot assign groups or users to this role.",
+				problem.getTitle());
+		}
+		finally {
+			serviceRegistration.unregister();
+		}
+
+		_assertAccountRoleUserAccountAssociation(
+			_account, accountRole, userAccount, false);
 	}
 
 	private void _testPostAccountAccountRoleWithExternalReferenceCode()

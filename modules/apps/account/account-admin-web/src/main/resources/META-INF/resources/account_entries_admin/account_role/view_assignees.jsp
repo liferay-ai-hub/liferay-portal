@@ -39,6 +39,8 @@ SearchContainer<AccountUserDisplay> accountRoleUserDisplaySearchContainer = Acco
 		<aui:input name="accountRoleId" type="hidden" value="<%= accountRoleId %>" />
 		<aui:input name="accountUserIds" type="hidden" />
 
+		<liferay-ui:error exception="<%= RoleAssignmentException.class %>" message="you-cannot-assign-groups-or-users-to-this-role" />
+
 		<liferay-ui:search-container
 			searchContainer="<%= accountRoleUserDisplaySearchContainer %>"
 		>
