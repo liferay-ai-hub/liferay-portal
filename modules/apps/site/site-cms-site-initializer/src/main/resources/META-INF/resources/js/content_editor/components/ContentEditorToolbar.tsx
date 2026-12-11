@@ -10,7 +10,10 @@ import {ClayDropDownWithItems} from '@clayui/drop-down';
 import {ClayInput} from '@clayui/form';
 import ClayIcon from '@clayui/icon';
 import ClayLink from '@clayui/link';
-import {AIAssistantTriggerButton} from '@liferay/ai-hub-cell-js-components-web';
+import {
+	AIAssistantTriggerButton,
+	CONTENT_CHANGED_EVENT,
+} from '@liferay/ai-hub-cell-js-components-web';
 import {isCtrlOrMeta} from '@liferay/layout-js-components-web';
 import classNames from 'classnames';
 import {openToast, useSessionState} from 'frontend-js-components-web';
@@ -22,6 +25,7 @@ import Toolbar from '../../common/components/Toolbar';
 import {AI_ASSISTANT_TOOLBAR_TRIGGER_ID} from '../../common/utils/constants';
 import applyFieldValues from '../utils/applyFieldValues';
 import getFieldValues from '../utils/getFieldValues';
+import getLocalizedValues from '../utils/getLocalizedValues';
 import {toMomentDate} from './ScheduleField';
 import SchedulePublicationModal from './SchedulePublicationModal';
 import PreviewModal from './preview/PreviewModal';
@@ -52,11 +56,13 @@ export default function ContentEditorToolbar({
 	backURL,
 	defaultLanguageId,
 	displayDate: initialDisplayDate,
+	externalReferenceCode,
 	getPreviewDataURL,
 	groupId,
 	hasWorkflow,
 	headerTitle,
 	isNew,
+	objectDefinitionName,
 	objectFields,
 	title,
 	type,
@@ -64,12 +70,14 @@ export default function ContentEditorToolbar({
 	backURL: string;
 	defaultLanguageId: Liferay.Language.Locale;
 	displayDate: string;
+	externalReferenceCode?: string;
 	getPreviewDataURL: string;
 	groupId: number;
 	hasWorkflow: boolean;
 	headerTitle: string;
 	isNew: boolean;
-	objectFields?: Array<{label: string; name: string}>;
+	objectDefinitionName?: string;
+	objectFields?: Array<{label: string; localized?: boolean; name: string}>;
 	title: string;
 	type: string;
 }) {
@@ -110,6 +118,9 @@ export default function ContentEditorToolbar({
 		const form = getForm();
 
 		return {
+			localizedProperties: JSON.stringify(
+				form ? getLocalizedValues(form, objectFields ?? []) : {}
+			),
 			objectFields: JSON.stringify(objectFields ?? []),
 			properties: JSON.stringify(
 				form ? getFieldValues(form, objectFields ?? []) : {}
@@ -250,6 +261,22 @@ export default function ContentEditorToolbar({
 			);
 	}, [getForm, localizationLanguageId]);
 
+	useEffect(() => {
+		const handleContentChanged = ({data}: {data?: string}) => {
+			try {
+				if (JSON.parse(data as string).data === externalReferenceCode) {
+					window.location.reload();
+				}
+			}
+			catch {}
+		};
+
+		Liferay.on(CONTENT_CHANGED_EVENT, handleContentChanged);
+
+		return () =>
+			Liferay.detach(CONTENT_CHANGED_EVENT, handleContentChanged);
+	}, [externalReferenceCode]);
+
 	return (
 		<Toolbar
 			backURL={backURL}
@@ -260,7 +287,12 @@ export default function ContentEditorToolbar({
 			{Liferay.FeatureFlags['LPD-62272'] && (
 				<Toolbar.Item className="nav-divider-end">
 					<AIAssistantTriggerButton
-						context={{groupId}}
+						context={{
+							externalReferenceCode,
+							groupId,
+							objectDefinitionName,
+							scopeKey: groupId,
+						}}
 						enableFreeFormCategorization
 						getContext={getContext}
 						hideLabel
