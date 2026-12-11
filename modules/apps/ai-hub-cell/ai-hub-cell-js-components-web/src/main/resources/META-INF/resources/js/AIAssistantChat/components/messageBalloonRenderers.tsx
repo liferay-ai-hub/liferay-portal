@@ -37,7 +37,7 @@ type MessageBalloonRenderers = {
 };
 
 function getFeedbackProps({chat, index, item}: MessageBalloonRenderContext) {
-	if (item.error) {
+	if (item.error || item.restored) {
 		return {};
 	}
 
