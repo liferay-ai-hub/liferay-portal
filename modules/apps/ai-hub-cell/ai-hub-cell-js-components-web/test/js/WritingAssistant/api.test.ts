@@ -7,6 +7,7 @@ import {fetch} from 'frontend-js-web';
 
 import {postAgentInstance} from '../../../src/main/resources/META-INF/resources/js/WritingAssistant/api';
 import {EActionType} from '../../../src/main/resources/META-INF/resources/js/WritingAssistant/types';
+import {AccountDisabledError} from '../../../src/main/resources/META-INF/resources/js/utils/throwIfAccountDisabled';
 import {RequestTooLargeError} from '../../../src/main/resources/META-INF/resources/js/utils/throwIfRequestTooLarge';
 
 jest.mock('frontend-js-web', () => ({fetch: jest.fn()}));
@@ -32,6 +33,30 @@ function jsonResponse(body: unknown, ok = true, status = ok ? 200 : 500) {
 describe('postAgentInstance', () => {
 	beforeEach(() => {
 		mockFetch.mockReset();
+	});
+
+	it('throws an account disabled error when the account is disabled', async () => {
+		mockFetch.mockResolvedValueOnce(
+			jsonResponse(authorizationToken) as never
+		);
+		mockFetch.mockResolvedValueOnce(
+			jsonResponse(
+				{type: 'AIHubAccountEntryDisabledException'},
+				false,
+				403
+			) as never
+		);
+
+		const error = await postAgentInstance(
+			'selected content',
+			'sink-1',
+			EActionType.IMPROVE_WRITING
+		).catch((caught) => caught);
+
+		expect(error).toBeInstanceOf(AccountDisabledError);
+		expect(error.message).toBe(
+			'this-ai-hub-account-has-been-disabled.-contact-your-administrator'
+		);
 	});
 
 	it('throws a too-long error when the request is too large', async () => {

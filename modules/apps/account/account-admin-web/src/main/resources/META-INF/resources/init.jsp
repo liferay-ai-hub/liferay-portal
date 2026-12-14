@@ -105,6 +105,7 @@ page import="com.liferay.portal.kernel.exception.NoSuchRegionException" %><%@
 page import="com.liferay.portal.kernel.exception.NoSuchTicketException" %><%@
 page import="com.liferay.portal.kernel.exception.PhoneNumberException" %><%@
 page import="com.liferay.portal.kernel.exception.PhoneNumberExtensionException" %><%@
+page import="com.liferay.portal.kernel.exception.RoleAssignmentException" %><%@
 page import="com.liferay.portal.kernel.exception.RoleNameException" %><%@
 page import="com.liferay.portal.kernel.exception.UserEmailAddressException" %><%@
 page import="com.liferay.portal.kernel.exception.UserScreenNameException" %><%@

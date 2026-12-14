@@ -7,6 +7,7 @@ import {EventSource} from 'eventsource';
 import {fetch} from 'frontend-js-web';
 
 import postAuthorizationToken from '../utils/postAuthorizationToken';
+import throwIfAccountDisabled from '../utils/throwIfAccountDisabled';
 import throwIfRequestTooLarge from '../utils/throwIfRequestTooLarge';
 import {HttpRequestAction} from './types';
 
@@ -115,6 +116,8 @@ export async function postChatByExternalReferenceCodeMessage({
 	);
 
 	if (!response.ok) {
+		await throwIfAccountDisabled(response);
+
 		throwIfRequestTooLarge(
 			response,
 			Liferay.Language.get(
