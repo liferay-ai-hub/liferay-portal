@@ -44,6 +44,17 @@ export function parseContentDraftsMessage(markdown: string): {
 				return match;
 			}
 
+			try {
+				const {protocol} = new URL(editURL, window.location.origin);
+
+				if (protocol !== 'http:' && protocol !== 'https:') {
+					return match;
+				}
+			}
+			catch {
+				return match;
+			}
+
 			drafts.push({editURL, symbol, title});
 
 			return '';
