@@ -66,16 +66,12 @@ public class KaleoInstanceServiceImpl extends KaleoInstanceServiceBaseImpl {
 
 			_portletResourcePermission.check(
 				permissionChecker, kaleoDefinition.getGroupId(),
-				ActionKeys.ADD_INSTANCE);
-			_portletResourcePermission.check(
-				permissionChecker, serviceContext.getScopeGroupId(),
-				ActionKeys.ADD_INSTANCE);
-		}
-		else {
-			_portletResourcePermission.check(
-				permissionChecker, serviceContext.getScopeGroupId(),
 				WorkflowActionKeys.START_WORKFLOW_INSTANCE);
 		}
+
+		_portletResourcePermission.check(
+			permissionChecker, serviceContext.getScopeGroupId(),
+			WorkflowActionKeys.START_WORKFLOW_INSTANCE);
 
 		String className = GetterUtil.getString(
 			workflowContext.get(WorkflowConstants.CONTEXT_ENTRY_CLASS_NAME));
