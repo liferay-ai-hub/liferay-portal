@@ -53,6 +53,29 @@ describe('createEventSource', () => {
 		document.body.classList.remove('has-edit-mode-menu');
 	});
 
+	it('subscribes to the chats on behalf of the user', async () => {
+		mockFetch.mockResolvedValueOnce(
+			jsonResponse(authorizationToken) as never
+		);
+
+		await createEventSource();
+
+		const [, options] = (EventSource as unknown as jest.Mock).mock.lastCall;
+
+		options.fetch('https://ai-hub.liferay.com', {});
+
+		const [, init] = mockFetch.mock.calls[1];
+
+		const headers = init!.headers as Headers;
+
+		expect(headers.get('Authorization')).toBe(
+			`Bearer ${authorizationToken.accessToken}`
+		);
+		expect(headers.get('Liferay-AI-Hub-Cell-On-Behalf-Of')).toBe(
+			authorizationToken.userToken
+		);
+	});
+
 	it('subscribes to the chats in edit mode', async () => {
 		mockFetch.mockResolvedValueOnce(
 			jsonResponse(authorizationToken) as never
