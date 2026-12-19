@@ -4,6 +4,7 @@
  */
 
 import {EventSource} from 'eventsource';
+import {COOKIE_TYPES, checkConsent} from 'frontend-js-web';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 import {
@@ -34,7 +35,6 @@ import buildRestoredMessages from './utils/buildRestoredMessages';
 import {ChatNotFoundError} from './utils/chatErrors';
 import {
 	getStoredChatExternalReferenceCode,
-	isChatStorageEnabled,
 	removeStoredChatExternalReferenceCode,
 	storeChatExternalReferenceCode,
 } from './utils/chatStorage';
@@ -318,6 +318,10 @@ export default function useAIChat({
 	}, []);
 
 	const restoreChat = useCallback(() => {
+		if (!Liferay.FeatureFlags['LPD-114111']) {
+			return;
+		}
+
 		const chatbotExternalReferenceCode =
 			chatbotExternalReferenceCodeRef.current;
 
@@ -398,7 +402,11 @@ export default function useAIChat({
 	}, []);
 
 	const getChatExternalReferenceCode = useCallback(async () => {
-		if (!isChatStorageEnabled() || chatsRefusedRef.current) {
+		if (
+			!Liferay.FeatureFlags['LPD-114111'] ||
+			!checkConsent(COOKIE_TYPES.FUNCTIONAL) ||
+			chatsRefusedRef.current
+		) {
 			return null;
 		}
 
