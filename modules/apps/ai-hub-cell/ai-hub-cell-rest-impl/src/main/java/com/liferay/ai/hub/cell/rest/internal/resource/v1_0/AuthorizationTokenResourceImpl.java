@@ -36,7 +36,19 @@ public class AuthorizationTokenResourceImpl
 				contextUser.getUserId());
 		}
 
-		JSONObject jsonObject = _getAuthorizationTokenJSONObject();
+		String authType = GetterUtil.getString(
+			contextHttpServletRequest.getAuthType());
+
+		if (!authType.equals(HttpServletRequest.BASIC_AUTH) &&
+			!authType.equals(HttpServletRequest.FORM_AUTH)) {
+
+			throw new PrincipalException(
+				"Unable to return authorization tokens for a request that " +
+					"was not authenticated by a portal session or basic " +
+						"authentication. Sign in or use basic authentication.");
+		}
+
+		JSONObject jsonObject = _getAuthorizationTokenJSONObject(authType);
 
 		return new AuthorizationToken() {
 			{
@@ -48,9 +60,8 @@ public class AuthorizationTokenResourceImpl
 		};
 	}
 
-	private JSONObject _getAuthorizationTokenJSONObject() throws Exception {
-		String authType = GetterUtil.getString(
-			contextHttpServletRequest.getAuthType());
+	private JSONObject _getAuthorizationTokenJSONObject(String authType)
+		throws Exception {
 
 		if (!authType.equals(HttpServletRequest.FORM_AUTH)) {
 			return _aiHubCellAuthorizationTokenProvider.
