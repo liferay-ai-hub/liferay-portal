@@ -204,7 +204,8 @@ public class AuthorizationTokenResourceTest
 		return JSONFactoryUtil.createJSONObject(_http.URLtoString(options));
 	}
 
-	private JSONObject _postAuthorizationTokenWithMCPServer(String accessToken)
+	private McpSchema.CallToolResult _postAuthorizationTokenWithMCPServer(
+			String accessToken)
 		throws Exception {
 
 		McpSyncClient mcpSyncClient = McpClient.sync(
@@ -223,7 +224,7 @@ public class AuthorizationTokenResourceTest
 		try {
 			mcpSyncClient.initialize();
 
-			McpSchema.CallToolResult callToolResult = mcpSyncClient.callTool(
+			return mcpSyncClient.callTool(
 				new McpSchema.CallToolRequest(
 					"postToolSetToolSetNameToolInvoke",
 					HashMapBuilder.<String, Object>put(
@@ -233,15 +234,6 @@ public class AuthorizationTokenResourceTest
 					).put(
 						"toolSetName", "ai-hub-cell-v1.0"
 					).build()));
-
-			Assert.assertFalse(callToolResult.isError());
-
-			List<McpSchema.Content> contents = callToolResult.content();
-
-			McpSchema.TextContent textContent =
-				(McpSchema.TextContent)contents.get(0);
-
-			return JSONFactoryUtil.createJSONObject(textContent.text());
 		}
 		finally {
 			mcpSyncClient.closeGracefully();
@@ -447,34 +439,12 @@ public class AuthorizationTokenResourceTest
 			HttpHeaders.AUTHORIZATION,
 			"Bearer " + tokenJSONObject.getString("access_token"));
 
-		JSONObject jsonObject = _postAuthorizationToken(options);
+		_postAuthorizationToken(options);
 
-		String accessToken = jsonObject.getString("accessToken");
+		Http.Response response = options.getResponse();
 
-		_assertAudiencesList(accessToken, Arrays.asList(_getHomePageURL()));
-
-		try (CompanyConfigurationTemporarySwapper
-				companyConfigurationTemporarySwapper =
-					new CompanyConfigurationTemporarySwapper(
-						TestPropsValues.getCompanyId(),
-						"com.liferay.mcp.server.rest.internal.configuration." +
-							"MCPServerConfiguration",
-						HashMapDictionaryBuilder.<String, Object>put(
-							"enabled", true
-						).build())) {
-
-			options = new Http.Options();
-
-			options.addHeader(
-				HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
-			options.setLocation(_getMCPURL());
-
-			_http.URLtoString(options);
-
-			Http.Response response = options.getResponse();
-
-			Assert.assertEquals(401, response.getResponseCode());
-		}
+		Assert.assertEquals(
+			HttpURLConnection.HTTP_FORBIDDEN, response.getResponseCode());
 	}
 
 	private void _testPostAuthorizationTokenWithPortalSession()
@@ -501,12 +471,19 @@ public class AuthorizationTokenResourceTest
 							"enabled", true
 						).build())) {
 
-			JSONObject jsonObject2 = _postAuthorizationTokenWithMCPServer(
-				accessToken);
+			McpSchema.CallToolResult callToolResult =
+				_postAuthorizationTokenWithMCPServer(accessToken);
 
-			_assertAudiencesList(
-				jsonObject2.getString("accessToken"),
-				Arrays.asList(_getHomePageURL()));
+			List<McpSchema.Content> contents = callToolResult.content();
+
+			McpSchema.TextContent textContent =
+				(McpSchema.TextContent)contents.get(0);
+
+			Assert.assertTrue(callToolResult.isError());
+			Assert.assertEquals(
+				"Status code: 403, Content:\n{\n  \"status\" : \"FORBIDDEN\"," +
+					"\n  \"title\" : \"Forbidden\"\n}",
+				textContent.text());
 		}
 
 		OAuth2Authorization oAuth2Authorization =
