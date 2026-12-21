@@ -108,7 +108,7 @@ public class KaleoInstanceServiceTest {
 
 		User user = UserTestUtil.addUser();
 
-		_addStartWorkflowInstancePermission(user);
+		_addStartWorkflowInstancePermission(TestPropsValues.getGroupId(), user);
 
 		ServiceContext serviceContext =
 			ServiceContextTestUtil.getServiceContext(
@@ -314,13 +314,13 @@ public class KaleoInstanceServiceTest {
 			workflowInstanceLink.getWorkflowInstanceId());
 	}
 
-	private void _addStartWorkflowInstancePermission(User user)
+	private void _addStartWorkflowInstancePermission(long groupId, User user)
 		throws Exception {
 
 		Role role = RoleTestUtil.addRole(
 			RandomTestUtil.randomString(), RoleConstants.TYPE_REGULAR,
 			WorkflowConstants.RESOURCE_NAME, ResourceConstants.SCOPE_GROUP,
-			String.valueOf(TestPropsValues.getGroupId()),
+			String.valueOf(groupId),
 			WorkflowActionKeys.START_WORKFLOW_INSTANCE);
 
 		_roleLocalService.addUserRole(user.getUserId(), role);
@@ -373,6 +373,9 @@ public class KaleoInstanceServiceTest {
 			AccountConstants.ACCOUNT_ENTRY_TYPE_BUSINESS,
 			WorkflowConstants.STATUS_APPROVED, serviceContext);
 
+		_addStartWorkflowInstancePermission(
+			accountEntry1.getAccountEntryGroupId(), user1);
+
 		WorkflowDefinition workflowDefinition =
 			_workflowDefinitionManager.deployWorkflowDefinition(
 				_getContentBytes("valid-workflow-definition.xml"),
@@ -397,7 +400,7 @@ public class KaleoInstanceServiceTest {
 			StringBundler.concat(
 				PrincipalException.MustHavePermission.class.getName(),
 				": User ", user1.getUserId(), " must have ",
-				ActionKeys.ADD_INSTANCE, " permission for ",
+				WorkflowActionKeys.START_WORKFLOW_INSTANCE, " permission for ",
 				WorkflowConstants.RESOURCE_NAME, StringPool.SPACE),
 			() -> _workflowInstanceManager.startWorkflowInstance(
 				TestPropsValues.getCompanyId(), 0, user1.getUserId(),
@@ -434,6 +437,9 @@ public class KaleoInstanceServiceTest {
 			AccountConstants.ACCOUNT_ENTRY_TYPE_BUSINESS,
 			WorkflowConstants.STATUS_APPROVED, serviceContext);
 
+		_addStartWorkflowInstancePermission(
+			accountEntry2.getAccountEntryGroupId(), user2);
+
 		serviceContext.setScopeGroupId(accountEntry2.getAccountEntryGroupId());
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
@@ -444,8 +450,9 @@ public class KaleoInstanceServiceTest {
 				StringBundler.concat(
 					PrincipalException.MustHavePermission.class.getName(),
 					": User ", user2.getUserId(), " must have ",
-					ActionKeys.ADD_INSTANCE, " permission for ",
-					WorkflowConstants.RESOURCE_NAME, StringPool.SPACE),
+					WorkflowActionKeys.START_WORKFLOW_INSTANCE,
+					" permission for ", WorkflowConstants.RESOURCE_NAME,
+					StringPool.SPACE),
 				() -> _workflowInstanceManager.startWorkflowInstance(
 					TestPropsValues.getCompanyId(),
 					accountEntry2.getAccountEntryGroupId(), user2.getUserId(),
@@ -466,7 +473,7 @@ public class KaleoInstanceServiceTest {
 			StringBundler.concat(
 				PrincipalException.MustHavePermission.class.getName(),
 				": User ", user1.getUserId(), " must have ",
-				ActionKeys.ADD_INSTANCE, " permission for ",
+				WorkflowActionKeys.START_WORKFLOW_INSTANCE, " permission for ",
 				WorkflowConstants.RESOURCE_NAME, StringPool.SPACE),
 			() -> _workflowInstanceManager.startWorkflowInstance(
 				TestPropsValues.getCompanyId(), TestPropsValues.getGroupId(),
@@ -531,7 +538,7 @@ public class KaleoInstanceServiceTest {
 
 		User user = UserTestUtil.addUser();
 
-		_addStartWorkflowInstancePermission(user);
+		_addStartWorkflowInstancePermission(TestPropsValues.getGroupId(), user);
 
 		BlogsEntry blogsEntry1 = BlogsTestUtil.addEntry(
 			user.getUserId(), RandomTestUtil.randomString(),
