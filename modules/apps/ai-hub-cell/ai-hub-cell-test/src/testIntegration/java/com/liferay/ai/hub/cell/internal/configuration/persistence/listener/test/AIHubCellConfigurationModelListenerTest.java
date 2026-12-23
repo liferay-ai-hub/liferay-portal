@@ -156,6 +156,7 @@ public class AIHubCellConfigurationModelListenerTest {
 			Arrays.asList(
 				"Liferay.Bulk.REST.everything.write",
 				"Liferay.Headless.Admin.Fragment.everything",
+				"Liferay.Headless.Admin.Site.everything",
 				"Liferay.Headless.Admin.Taxonomy.everything.read",
 				"Liferay.Headless.Admin.User.everything.read",
 				"Liferay.Headless.Asset.Library.everything.read",
@@ -265,6 +266,7 @@ public class AIHubCellConfigurationModelListenerTest {
 			Arrays.asList(
 				"Liferay.Bulk.REST.everything.write",
 				"Liferay.Headless.Admin.Fragment.everything",
+				"Liferay.Headless.Admin.Site.everything",
 				"Liferay.Headless.Admin.Taxonomy.everything.read",
 				"Liferay.Headless.Admin.User.everything.read",
 				"Liferay.Headless.Asset.Library.everything.read",
