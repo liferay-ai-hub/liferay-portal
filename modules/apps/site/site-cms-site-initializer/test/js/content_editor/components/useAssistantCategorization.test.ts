@@ -27,6 +27,8 @@ jest.mock(
 	'../../../../src/main/resources/META-INF/resources/js/main_view/info_panel/services/ObjectEntryService'
 );
 
+const mockCreateTagNames =
+	CategorizationSuggestionService.createTagNames as jest.Mock;
 const mockGetObjectEntry = ObjectEntryService.getObjectEntry as jest.Mock;
 const mockResolveNewCategoryBriefs =
 	CategorizationSuggestionService.resolveNewCategoryBriefs as jest.Mock;
@@ -129,21 +131,49 @@ describe('useAssistantCategorization', () => {
 		);
 	});
 
+	it('adds the tags confirmed by Tag Content to the unsaved tags', async () => {
+		mockCreateTagNames.mockResolvedValue(['draft-tag', 'Hiking']);
+
+		const {handlers, onUpdateCategorization} =
+			renderAssistantCategorization(DRAFT_FIELDS);
+
+		handlers[COMMIT_EVENT]({
+			agent: 'L_TAG_CONTENT',
+			scopeId: 555,
+			suggestions: [{name: 'Hiking'}],
+		});
+
+		await waitFor(() =>
+			expect(onUpdateCategorization).toHaveBeenCalledWith([
+				'assetTagNames',
+				{
+					serverValue: 'draft-tag,Hiking',
+					value: ['draft-tag', 'Hiking'],
+				},
+			])
+		);
+		expect(mockCreateTagNames).toHaveBeenCalledWith([{name: 'Hiking'}], {
+			assetLibraryId: 555,
+			cmsGroupId: '456',
+		});
+	});
+
 	it('sends the unsaved tags from the side panel as the current tags', async () => {
 		const {fire, handlers} = renderAssistantCategorization(DRAFT_FIELDS);
 
 		handlers[REQUEST_CATEGORIZE_EVENT]({
-			actions: [{agent: 'tag', count: 3, targets: []}],
+			actions: [{agent: 'tag', count: 3, targets: ['Hiking']}],
 		});
 
 		await waitFor(() =>
-			expect(fire).toHaveBeenCalledWith(
-				CATEGORIZE_EVENT,
-				expect.objectContaining({
-					agent: 'L_GENERATE_TAGS',
-					currentTagNames: ['draft-tag'],
-				})
-			)
+			expect(fire).toHaveBeenCalledWith(CATEGORIZE_EVENT, {
+				agent: 'L_GENERATE_TAGS',
+				cmsGroupId: '456',
+				currentTagNames: ['draft-tag'],
+				scopeId: 555,
+				suppressUserMessage: true,
+				targets: ['Hiking'],
+			})
 		);
 	});
 
@@ -156,7 +186,7 @@ describe('useAssistantCategorization', () => {
 		} as TCategorizationFields);
 
 		handlers[REQUEST_CATEGORIZE_EVENT]({
-			actions: [{agent: 'tag', count: 3, targets: []}],
+			actions: [{agent: 'tag', count: 3, targets: ['Hiking']}],
 		});
 
 		await waitFor(() => expect(fire).toHaveBeenCalled());
@@ -177,14 +207,15 @@ describe('useAssistantCategorization', () => {
 		});
 
 		await waitFor(() =>
-			expect(fire).toHaveBeenCalledWith(
-				CATEGORIZE_EVENT,
-				expect.objectContaining({
-					agent: 'L_AUTO_CATEGORIZE',
-					currentCategoryIds: [39001],
-					targets: ['Travel'],
-				})
-			)
+			expect(fire).toHaveBeenCalledWith(CATEGORIZE_EVENT, {
+				agent: 'L_AUTO_CATEGORIZE',
+				classNameId: 30982,
+				cmsGroupId: '456',
+				currentCategoryIds: [39001],
+				scopeId: 555,
+				suppressUserMessage: true,
+				targets: ['Travel'],
+			})
 		);
 		expect(fire).not.toHaveBeenCalledWith(
 			'openAIAssistantChat',
@@ -222,11 +253,41 @@ describe('useAssistantCategorization', () => {
 		);
 	});
 
+	it('starts Tag Content with the unsaved tags for a request that names no tag', async () => {
+		const {fire, handlers} = renderAssistantCategorization(DRAFT_FIELDS);
+
+		handlers[REQUEST_CATEGORIZE_EVENT]({
+			actions: [{agent: 'tag', count: 5, targets: []}],
+		});
+
+		await waitFor(() =>
+			expect(fire).toHaveBeenCalledWith('openAIAssistantChat', {
+				agentContext: {
+					count: 5,
+					entries: JSON.stringify([
+						{
+							appliedTags: ['draft-tag'],
+							classNameId: 30982,
+							content: 'persisted content',
+							id: 30,
+							spaceId: 555,
+						},
+					]),
+				},
+				agentDefinitionExternalReferenceCode: 'L_TAG_CONTENT',
+			})
+		);
+		expect(fire).not.toHaveBeenCalledWith(
+			CATEGORIZE_EVENT,
+			expect.anything()
+		);
+	});
+
 	it('falls back to the persisted entry when the side panel fields are not loaded', async () => {
 		const {fire, handlers} = renderAssistantCategorization(null);
 
 		handlers[REQUEST_CATEGORIZE_EVENT]({
-			actions: [{agent: 'tag', count: 3, targets: []}],
+			actions: [{agent: 'tag', count: 3, targets: ['Hiking']}],
 		});
 
 		await waitFor(() =>

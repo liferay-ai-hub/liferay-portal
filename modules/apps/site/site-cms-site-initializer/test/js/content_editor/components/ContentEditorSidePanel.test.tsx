@@ -282,7 +282,6 @@ describe('ContentEditorSidePanel', () => {
 		expect(fireCalls[0].payload).toEqual(
 			expect.objectContaining({
 				agent: 'L_AUTO_CATEGORIZE',
-				count: 5,
 				suppressUserMessage: true,
 				targets: ['Travel'],
 			})
@@ -323,7 +322,6 @@ describe('ContentEditorSidePanel', () => {
 					agent: 'L_AUTO_CATEGORIZE',
 					classNameId: 30982,
 					cmsGroupId: '21000',
-					content: 'Japan',
 					scopeId: 555,
 					suppressUserMessage: true,
 					targets: ['Travel'],
@@ -461,6 +459,69 @@ describe('ContentEditorSidePanel', () => {
 				document.querySelector('[name="assetTagNames"]');
 
 			expect(tagNamesInput?.value).toBe('Culture');
+		});
+	});
+
+	it('persists a Tag Content commit while the categorization panel is open', async () => {
+		const handlers: Record<string, Array<(payload: any) => void>> = {};
+
+		(global as any).Liferay.detach = jest.fn(
+			(name: string, callback: (payload: any) => void) => {
+				handlers[name] = (handlers[name] || []).filter(
+					(handler) => handler !== callback
+				);
+			}
+		);
+		(global as any).Liferay.on = jest.fn(
+			(name: string, callback: (payload: any) => void) => {
+				handlers[name] = [...(handlers[name] || []), callback];
+			}
+		);
+		(global as any).Liferay.fire = jest.fn();
+
+		(CategorizationSuggestionService.createTagNames as jest.Mock)
+			.mockClear()
+			.mockResolvedValue(['Hiking']);
+
+		(
+			VocabularyService.getVocabularyIdsByExternalReferenceCode as jest.Mock
+		).mockResolvedValue({});
+
+		await act(async () => {
+			renderComponent();
+		});
+
+		await userEvent.click(screen.getByLabelText('categorization'));
+
+		await waitFor(() => {
+			expect(screen.getByText('categorization')).toBeInTheDocument();
+		});
+
+		await act(async () => {
+			handlers['cms:aiAssistant:commit'].forEach((handler) =>
+				handler({
+					agent: 'L_TAG_CONTENT',
+					scopeId: 555,
+					suggestions: [{name: 'Hiking'}],
+				})
+			);
+		});
+
+		await waitFor(() => {
+			const tagNamesInput: HTMLInputElement | null =
+				document.querySelector('[name="assetTagNames"]');
+
+			expect(tagNamesInput?.value).toBe('Hiking');
+		});
+
+		expect(
+			CategorizationSuggestionService.createTagNames
+		).toHaveBeenCalledTimes(1);
+		expect(
+			CategorizationSuggestionService.createTagNames
+		).toHaveBeenCalledWith([{name: 'Hiking'}], {
+			assetLibraryId: 555,
+			cmsGroupId: '21000',
 		});
 	});
 

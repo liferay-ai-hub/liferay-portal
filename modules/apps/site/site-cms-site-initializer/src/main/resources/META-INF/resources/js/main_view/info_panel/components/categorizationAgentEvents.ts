@@ -19,6 +19,10 @@ export const GENERATE_TAGS_AGENT = 'L_GENERATE_TAGS';
 
 export const REQUEST_CATEGORIZE_EVENT = 'cms:aiAssistant:requestCategorize';
 
+export const TAG_CONTENT_AGENT = 'L_TAG_CONTENT';
+
+export const TAG_CONTENT_COUNT = 3;
+
 export interface CategorizationAction {
 	agent: 'categorize' | 'tag';
 	count?: number;
@@ -29,7 +33,8 @@ export interface CategorizationCommitPayload {
 	agent:
 		| typeof AUTO_CATEGORIZE_AGENT
 		| typeof CATEGORIZE_CONTENT_AGENT
-		| typeof GENERATE_TAGS_AGENT;
+		| typeof GENERATE_TAGS_AGENT
+		| typeof TAG_CONTENT_AGENT;
 	scopeId?: number | string;
 	suggestions: CategorizationCommitSuggestion[];
 }
@@ -40,8 +45,6 @@ export interface CategorizeEventPayload {
 	agent: typeof AUTO_CATEGORIZE_AGENT | typeof GENERATE_TAGS_AGENT;
 	classNameId?: number;
 	cmsGroupId: number | string;
-	content: string;
-	count?: number;
 	currentCategoryIds?: number[];
 	currentTagNames?: string[];
 	scopeId: number | string;
@@ -84,6 +87,41 @@ export function startCategorizeContent({
 			]),
 		},
 		agentDefinitionExternalReferenceCode: CATEGORIZE_CONTENT_AGENT,
+		message,
+	});
+}
+
+export function startTagContent({
+	appliedTagNames,
+	classNameId,
+	content,
+	count = TAG_CONTENT_COUNT,
+	id,
+	message,
+	spaceId,
+}: {
+	appliedTagNames: string[];
+	classNameId: number;
+	content: string;
+	count?: number;
+	id?: number;
+	message?: string;
+	spaceId?: number | string;
+}) {
+	Liferay.fire('openAIAssistantChat', {
+		agentContext: {
+			count,
+			entries: JSON.stringify([
+				{
+					appliedTags: appliedTagNames,
+					classNameId,
+					content,
+					id,
+					spaceId,
+				},
+			]),
+		},
+		agentDefinitionExternalReferenceCode: TAG_CONTENT_AGENT,
 		message,
 	});
 }
