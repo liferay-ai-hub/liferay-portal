@@ -213,6 +213,7 @@ public class AIHubCellFeatureFlagListenerTest {
 						Arrays.asList(
 							"Liferay.Bulk.REST.everything.write",
 							"Liferay.Headless.Admin.Fragment.everything",
+							"Liferay.Headless.Admin.Site.everything",
 							"Liferay.Headless.Admin.Taxonomy.everything.read",
 							"Liferay.Headless.Admin.User.everything.read",
 							"Liferay.Headless.Asset.Library.everything.read",
@@ -439,6 +440,7 @@ public class AIHubCellFeatureFlagListenerTest {
 						"Liferay.AI.Hub.REST.everything.write",
 						"Liferay.Bulk.REST.everything.write",
 						"Liferay.Headless.Admin.Fragment.everything",
+						"Liferay.Headless.Admin.Site.everything",
 						"Liferay.Headless.Admin.Taxonomy.everything.read",
 						"Liferay.Headless.Admin.User.everything.read",
 						"Liferay.Headless.Asset.Library.everything.read",
