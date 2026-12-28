@@ -44,8 +44,10 @@ export async function createEventSource(chatbotExternalReferenceCode?: string) {
 			fetch(input as RequestInfo, {
 				...init,
 				headers: new Headers({
-					Accept: 'text/event-stream',
-					Authorization: `Bearer ${authorizationToken.accessToken}`,
+					'Accept': 'text/event-stream',
+					'Authorization': `Bearer ${authorizationToken.accessToken}`,
+					'Liferay-AI-Hub-Cell-On-Behalf-Of':
+						authorizationToken.userToken,
 				}),
 			}),
 		withCredentials: true,
