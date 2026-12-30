@@ -16,12 +16,16 @@ import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.security.auth.CompanyInheritableThreadLocalCallable;
 import com.liferay.portal.kernel.security.auth.PrincipalThreadLocal;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
+import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.performance.PerformanceTimer;
 import com.liferay.portal.kernel.test.randomizerbumpers.NumericStringRandomizerBumper;
@@ -29,6 +33,7 @@ import com.liferay.portal.kernel.test.randomizerbumpers.UniqueStringRandomizerBu
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.AssumeTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
@@ -44,6 +49,7 @@ import com.liferay.portal.kernel.workflow.WorkflowDefinition;
 import com.liferay.portal.kernel.workflow.WorkflowInstanceManager;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+import com.liferay.portal.workflow.constants.WorkflowActionKeys;
 import com.liferay.portal.workflow.constants.WorkflowDefinitionConstants;
 import com.liferay.portal.workflow.manager.WorkflowDefinitionManager;
 
@@ -113,6 +119,14 @@ public class WorkflowInstanceManagerImplPerformanceTest {
 		_accountEntryUserRelLocalService.addAccountEntryUserRel(
 			accountEntry.getAccountEntryId(), user.getUserId());
 
+		Role role = RoleTestUtil.addRole(
+			RandomTestUtil.randomString(), RoleConstants.TYPE_REGULAR,
+			WorkflowConstants.RESOURCE_NAME, ResourceConstants.SCOPE_GROUP,
+			String.valueOf(accountEntry.getAccountEntryGroupId()),
+			WorkflowActionKeys.START_WORKFLOW_INSTANCE);
+
+		_roleLocalService.addUserRole(user.getUserId(), role);
+
 		PrincipalThreadLocal.setName(user.getUserId());
 
 		PermissionThreadLocal.setPermissionChecker(
@@ -153,9 +167,6 @@ public class WorkflowInstanceManagerImplPerformanceTest {
 					" workflow instances in parallel across ",
 					workflowInstancesThreadCount, " threads"))) {
 
-			PermissionChecker permissionChecker =
-				PermissionCheckerFactoryUtil.create(user);
-
 			for (int i = 0; i < workflowInstancesCount; i++) {
 				futures.add(
 					executorService.submit(
@@ -164,7 +175,7 @@ public class WorkflowInstanceManagerImplPerformanceTest {
 								PrincipalThreadLocal.setName(user.getUserId());
 
 								PermissionThreadLocal.setPermissionChecker(
-									permissionChecker);
+									PermissionCheckerFactoryUtil.create(user));
 
 								try {
 									_workflowInstanceManager.
@@ -344,6 +355,9 @@ public class WorkflowInstanceManagerImplPerformanceTest {
 
 	@Inject
 	private JSONFactory _jsonFactory;
+
+	@Inject
+	private RoleLocalService _roleLocalService;
 
 	@Inject
 	private WorkflowDefinitionManager _workflowDefinitionManager;
